@@ -38,3 +38,17 @@ DYLD_FRAMEWORK_PATH=/Library/Developer/CommandLineTools/usr/lib swiftlint lint -
 使用 `⌘ + 单击` 打开终端中的网址、OSC 8 超链接和文件路径。启用鼠标捕获的终端程序中也支持此操作；普通点击继续交给终端程序。切换标签或分屏后首次 Command 点击不再被焦点处理吞掉，按钮事件会同步实际鼠标位置。Command 点击链接后拖出原单元格会取消打开，整次手势不向终端程序发送鼠标按钮或拖动报告。
 
 验证覆盖：核心库实际终端进程开启 SGR 鼠标捕获后，HTTPS、绝对/相对路径和 OSC 8 均产生正确的打开动作；同坐标修改 Command 状态仍可识别；拖出再移回取消打开，普通点击仍产生终端鼠标报告。另以独立 bundle ID 的应用进行界面实测：Command 点击带空格的本地目录在 Finder 打开对应文件夹，HTTPS 点击在默认浏览器打开并加载目标页面。SwiftLint 严格检查、Swift 应用构建和代码签名验证通过。更新已安装的应用时，应先保留旧版备份；已经运行的进程仍使用旧代码，结束任务并重启应用后生效。
+
+## 发布安装包
+
+发布版本与上游核心版本分别管理。使用 `GHOSTTY_APP_VERSION` 与 `GHOSTTY_APP_BUILD_NUMBER` 显式设置应用版本；构建脚本同时将当前完整 Git 提交号写入 `GhosttyTabsSourceCommit`。这些字段在签名前写入，不修改已签名的产物。
+
+```sh
+GHOSTTY_APP_VERSION=0.1.0 GHOSTTY_APP_BUILD_NUMBER=1 \
+  GHOSTTY_APP_PATH="$HOME/.local/share/ghostty-build/releases/v0.1.0/Ghostty Tabs.app" \
+  zsh macos/build-noxcode.sh
+```
+
+DMG 应包含应用副本、指向 `/Applications` 的安装快捷方式、中文安装说明、MIT 许可与第三方许可信息。将 SHA-256 校验文件作为独立 Release 附件上传。发布前挂载只读 DMG，核对应用版本、架构、完整提交号与签名，并从挂载后的应用验证启动。发布说明应明确架构、最低构建目标、实际测试系统，以及 Developer ID 签名和公证状态。
+
+本机签名资料只保存在维护者机器中，不能加入安装包或上传到 Release。

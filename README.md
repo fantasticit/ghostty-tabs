@@ -4,6 +4,7 @@
   <p><strong>每个项目，都有清晰的位置。</strong></p>
   <p>为多项目开发与 AI 编程工作流打造的 macOS 终端。<br>以 Ghostty 为基础，用垂直标签组织会话，让项目、分支和运行状态始终可见。</p>
   <p>
+    <a href="https://github.com/fantasticit/ghostty-tabs/releases/latest">下载 macOS 安装包</a> ·
     <a href="#核心体验">核心体验</a> ·
     <a href="#开始使用">开始使用</a> ·
     <a href="#快捷操作">快捷操作</a> ·
@@ -55,14 +56,36 @@
 
 ## 开始使用
 
-当前仓库以**源码构建**方式提供。侧边栏增强面向 macOS；已验证的本机构建路径为 Apple Silicon。仓库保留上游其他平台源码，尚未对这些平台提供 Ghostty Tabs 的产品验收或安装包。
+### 下载与安装
 
-1. 按下方 [构建与开发](#构建与开发) 完成应用构建。
-2. 启动构建产物，新建几个标签，分别进入自己的项目目录。
+**[下载 Ghostty Tabs v0.1.0 · macOS Apple Silicon（DMG）](https://github.com/fantasticit/ghostty-tabs/releases/download/v0.1.0/Ghostty-Tabs-0.1.0-macos-arm64.dmg)**
+
+[查看最新版本与发行说明](https://github.com/fantasticit/ghostty-tabs/releases/latest) · [SHA-256 校验文件](https://github.com/fantasticit/ghostty-tabs/releases/download/v0.1.0/SHA256SUMS.txt)
+
+- **架构：** Apple Silicon（M 系列芯片，arm64）。此安装包不支持 Intel Mac。
+- **系统：** 构建最低目标为 macOS 13；当前安装包在维护者的 macOS 27 / Apple Silicon 环境验证，旧系统兼容性尚未逐版本实测。
+- **签名：** 使用本机代码签名，尚未使用 Apple Developer ID 签名或通过 Apple 公证。首次打开时，macOS 可能提示无法验证开发者；确认从本仓库下载并核对校验值后，可按系统提示在「系统设置 → 隐私与安全性」中选择「仍要打开」。无需关闭系统安全检查。
+
+1. 下载并打开 DMG，将 **Ghostty Tabs.app** 拖入 **Applications**。
+2. 从 Applications 启动应用，新建标签并进入自己的项目目录。
 3. 通过侧边栏切换项目，按需重命名、调整顺序或创建分屏。
 4. 在输出中的网址或文件路径上使用 `⌘ + 单击`。
 
-本地打包脚本生成独立的 `Ghostty Tabs.app`，使用应用标识 `com.custw.ghostty-tabs`。安装更新前先结束或保存终端中的任务，再退出应用、替换安装副本并重新打开。
+更新前先结束或保存终端中的任务，再退出应用、替换安装副本并重新打开。应用标识为 `com.custw.ghostty-tabs`；配置文件和侧边栏偏好保存在安装包之外。
+
+### 校验下载
+
+将 DMG 与 `SHA256SUMS.txt` 下载到同一个目录，在终端进入该目录后执行：
+
+```sh
+shasum -a 256 -c SHA256SUMS.txt
+```
+
+确认输出为 `OK`。校验值用于核对文件完整性，不替代 Apple 的分发签名与公证。
+
+### 从源码构建
+
+构建步骤见下方 [构建与开发](#构建与开发)。侧边栏增强面向 macOS；仓库保留上游其他平台源码，尚未对这些平台提供 Ghostty Tabs 的产品验收或安装包。
 
 ## 快捷操作
 
@@ -162,7 +185,7 @@ macos/build.nu --action test
 
 **是否自动更新？**
 
-本地定制构建已停用上游自动更新入口，避免被官方 Ghostty 包替换。目前通过重新构建与手动替换应用更新。
+Ghostty Tabs 已停用上游自动更新入口，避免被官方 Ghostty 包替换。目前从 [GitHub Releases](https://github.com/fantasticit/ghostty-tabs/releases/latest) 下载新版本并手动替换应用，也可以自行构建更新。
 
 ## 反馈与参与
 

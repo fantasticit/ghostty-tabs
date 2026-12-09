@@ -44,6 +44,14 @@ ditto "$official" "$bundle"
 cp "$out/ghostty" "$bundle/Contents/MacOS/ghostty"
 plutil -replace CFBundleIdentifier -string com.custw.ghostty-tabs "$bundle/Contents/Info.plist"
 plutil -replace CFBundleName -string "Ghostty Tabs" "$bundle/Contents/Info.plist"
+# Distribution versions must describe this fork, not the resource app.
+if [[ -n ${GHOSTTY_APP_VERSION:-} ]]; then
+  plutil -replace CFBundleShortVersionString -string "$GHOSTTY_APP_VERSION" "$bundle/Contents/Info.plist"
+fi
+if [[ -n ${GHOSTTY_APP_BUILD_NUMBER:-} ]]; then
+  plutil -replace CFBundleVersion -string "$GHOSTTY_APP_BUILD_NUMBER" "$bundle/Contents/Info.plist"
+fi
+plutil -replace GhosttyTabsSourceCommit -string "$(git rev-parse HEAD)" "$bundle/Contents/Info.plist"
 plutil -replace CFBundleDisplayName -string "Ghostty Tabs" "$bundle/Contents/Info.plist" 2>/dev/null || true
 # This build has no update feed; the official one must not replace it.
 plutil -remove SUPublicEDKey "$bundle/Contents/Info.plist" 2>/dev/null || true
