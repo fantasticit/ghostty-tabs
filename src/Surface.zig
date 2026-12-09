@@ -250,6 +250,10 @@ const Mouse = struct {
     /// True if the mouse position is currently over a link.
     over_link: bool = false,
 
+    /// A Command-click owned by the app, including its release and drag events.
+    link_click: ?terminal.point.Coordinate = null,
+    link_click_cancelled: bool = false,
+
     /// The last x/y in the cursor position for links. We use this to
     /// only process link hover events when the mouse actually moves cells.
     link_point: ?terminal.point.Coordinate = null,
@@ -2677,8 +2681,11 @@ pub fn keyCallback(
         // We only refresh links if
         // 1. mouse reporting is off
         // OR
-        // 2. mouse reporting is on and we are not reporting shift to the terminal
+        // 2. macOS Command is held for opening links
+        // OR
+        // 3. mouse reporting is on and we are not reporting shift to the terminal
         if (self.io.terminal.flags.mouse_event == .none or
+            SurfaceMouse.commandOpensLink(self.mouse.mods) or
             (self.mouse.mods.shift and !self.mouseShiftCapture(false)))
         {
             // Refresh our link state
@@ -3889,6 +3896,34 @@ pub fn mouseButtonCallback(
     // Update our modifiers if they changed
     self.modsChanged(mods);
 
+    // Command-clicks on macOS belong to the app even when a TUI captures
+    // the mouse. Consume the entire gesture so the TUI never gets an orphaned
+    // press, release, or drag. Moving to another cell cancels opening.
+    if (button == .left) {
+        const pos = try self.rt_surface.getCursorPos();
+        const point = self.posToViewport(pos.x, pos.y);
+        if (action == .press and self.mouse.over_link and
+            SurfaceMouse.commandOpensLink(mods))
+        {
+            self.mouse.link_click = point;
+            self.mouse.link_click_cancelled = false;
+            return true;
+        }
+        if (action == .release) {
+            if (self.mouse.link_click) |origin| {
+                defer self.mouse.link_click = null;
+                if (!self.mouse.link_click_cancelled and origin.eql(point) and
+                    pos.x >= 0 and pos.y >= 0)
+                {
+                    self.renderer_state.mutex.lock();
+                    defer self.renderer_state.mutex.unlock();
+                    _ = try self.processLinks(pos);
+                }
+                return true;
+            }
+        }
+    }
+
     // This is set to true if the terminal is allowed to capture the shift
     // modifier. Note we can do this more efficiently probably with less
     // locking/unlocking but clicking isn't that frequent enough to be a
@@ -4658,7 +4693,9 @@ pub fn cursorPosCallback(
     // Always show the mouse again if it is hidden
     if (self.mouse.hidden) self.showMouse();
 
-    // Update our modifiers if they changed
+    // A click can carry new modifiers without a preceding key event (for
+    // example after changing tabs). Recheck links even within the same cell.
+    const mods_changed = if (mods) |v| !self.mouse.mods.equal(v) else false;
     if (mods) |v| self.modsChanged(v);
 
     // The mouse position in the viewport
@@ -4681,6 +4718,13 @@ pub fn cursorPosCallback(
             .{ .selection_scroll = false },
             .locked,
         );
+    }
+
+    if (self.mouse.link_click) |origin| {
+        if (pos.x < 0 or pos.y < 0 or !origin.eql(pos_vp)) {
+            self.mouse.link_click_cancelled = true;
+        }
+        return;
     }
 
     // Update our mouse state. We set this to null initially because we only
@@ -4710,11 +4754,14 @@ pub fn cursorPosCallback(
     // AND
     // 1. mouse reporting is off
     // OR
-    // 2. mouse reporting is on and we are not reporting shift to the terminal
-    if ((over_link or
+    // 2. macOS Command is held for opening links
+    // OR
+    // 3. mouse reporting is on and we are not reporting shift to the terminal
+    if ((over_link or mods_changed or
         self.mouse.link_point == null or
         (self.mouse.link_point != null and !self.mouse.link_point.?.eql(pos_vp))) and
         (self.io.terminal.flags.mouse_event == .none or
+            SurfaceMouse.commandOpensLink(self.mouse.mods) or
             (self.mouse.mods.shift and !self.mouseShiftCapture(false))))
     {
         // If we were previously over a link, we always update. We do this so that if the text

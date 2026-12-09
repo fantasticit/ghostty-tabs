@@ -334,3 +334,19 @@ test "keyToMouseShape" {
         try testing.expect(want == got);
     }
 }
+
+/// macOS reserves Command-click for opening terminal links, including in TUIs.
+/// Other modifiers keep their existing terminal/selection behavior.
+pub fn commandOpensLink(mods: input.Mods) bool {
+    return builtin.target.os.tag == .macos and mods.binding().equal(.{ .super = true });
+}
+
+test "Command opens links during mouse capture" {
+    const testing = std.testing;
+    try testing.expectEqual(builtin.target.os.tag == .macos, commandOpensLink(.{ .super = true }));
+    try testing.expectEqual(builtin.target.os.tag == .macos, commandOpensLink(.{ .super = true, .caps_lock = true, .sides = .{ .super = .right } }));
+    try testing.expect(!commandOpensLink(.{}));
+    try testing.expect(!commandOpensLink(.{ .ctrl = true }));
+    try testing.expect(!commandOpensLink(.{ .super = true, .alt = true }));
+    try testing.expect(!commandOpensLink(.{ .super = true, .shift = true }));
+}

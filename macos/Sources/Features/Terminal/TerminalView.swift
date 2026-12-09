@@ -35,6 +35,9 @@ protocol TerminalViewModel: ObservableObject {
 
     /// The update overlay should be visible.
     var updateOverlayIsVisible: Bool { get }
+
+    /// The tab list for the sidebar, if this terminal shows one.
+    var tabSidebar: TabSidebarModel? { get }
 }
 
 /// The main terminal view. This terminal view supports splits.
@@ -58,6 +61,8 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
     @FocusedValue(\.ghosttySurfacePwd) private var surfacePwd
     @FocusedValue(\.ghosttySurfaceCellSize) private var cellSize
 
+    @AppStorage(TabSidebarDefaults.visibleKey) private var sidebarVisible = true
+
     // The pwd of the focused surface as a URL
     private var pwdURL: URL? {
         guard let surfacePwd, surfacePwd != "" else { return nil }
@@ -72,6 +77,10 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
             ErrorView()
         case .ready:
             ZStack {
+                HStack(spacing: 0) {
+                if sidebarVisible, let tabSidebar = viewModel.tabSidebar {
+                    TabSidebarView(model: tabSidebar, backgroundColor: ghostty.config.backgroundColor)
+                }
                 VStack(spacing: 0) {
                     // If we're running in debug mode we show a warning so that users
                     // know that performance will be degraded.
@@ -103,6 +112,9 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
                         }
                         .frame(idealWidth: lastFocusedSurface?.value?.initialSize?.width,
                                idealHeight: lastFocusedSurface?.value?.initialSize?.height)
+                        // The hidden titlebar leaves nothing above the first row.
+                        .padding(.top, viewModel.tabSidebar == nil ? 0 : 8)
+                }
                 }
                 // Ignore safe area to extend up in to the titlebar region if we have the "hidden" titlebar style
                 .ignoresSafeArea(.container, edges: ghostty.config.macosTitlebarStyle == .hidden ? .top : [])

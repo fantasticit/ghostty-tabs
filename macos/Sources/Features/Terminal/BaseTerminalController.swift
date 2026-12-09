@@ -51,6 +51,8 @@ class BaseTerminalController: NSWindowController,
     /// Set if the terminal view should show the update overlay.
     @Published var updateOverlayIsVisible: Bool = false
 
+    var tabSidebar: TabSidebarModel? { nil }
+
     /// True when any surface in this controller currently has an active bell.
     @Published private(set) var bell: Bool = false
 
@@ -842,6 +844,8 @@ class BaseTerminalController: NSWindowController,
 
     private func applyTitleToWindow() {
         guard let window else { return }
+
+        defer { NotificationCenter.default.post(name: .tabSidebarContentChanged, object: self) }
 
         if let titleOverride {
             window.title = computeTitle(

@@ -27,7 +27,9 @@ extension Ghostty {
 
         // The current pwd of the surface as defined by the pty. This can be
         // changed with escape codes.
-        @Published var pwd: String?
+        @Published var pwd: String? {
+            didSet { NotificationCenter.default.post(name: .tabSidebarContentChanged, object: self) }
+        }
 
         // The cell size of this surface. This is set by the core when the
         // surface is first created and any time the cell size changes (i.e.
@@ -676,6 +678,11 @@ extension Ghostty {
             // get forwarded to the terminal as a mouse click.
             if NSApp.isActive && window.isKeyWindow {
                 window.makeFirstResponder(self)
+                // Command-click is an explicit link action, including the first
+                // click after switching tabs or focusing a different split.
+                if event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command {
+                    return event
+                }
                 suppressNextLeftMouseUp = true
                 return nil
             }
@@ -877,6 +884,7 @@ extension Ghostty {
         }
 
         override func mouseDown(with event: NSEvent) {
+            mouseMoved(with: event)
             guard let surface = self.surface else { return }
             let mods = Ghostty.ghosttyMods(event.modifierFlags)
             ghostty_surface_mouse_button(surface, GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_LEFT, mods)
@@ -889,6 +897,10 @@ extension Ghostty {
                 suppressNextLeftMouseUp = false
                 return
             }
+
+            // Button events may arrive without a preceding mouseMoved event.
+            // The core opens the link at its last reported cursor position.
+            mouseMoved(with: event)
 
             // Always reset our pressure when the mouse goes up
             prevPressureStage = 0

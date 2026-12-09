@@ -16,6 +16,11 @@ class HiddenTitlebarTerminalWindow: TerminalWindow {
             selector: #selector(fullscreenDidExit(_:)),
             name: .fullscreenDidExit,
             object: nil)
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(didEnterFullScreen(_:)),
+            name: NSWindow.didEnterFullScreenNotification,
+            object: self)
     }
 
     deinit {
@@ -60,9 +65,6 @@ class HiddenTitlebarTerminalWindow: TerminalWindow {
         standardWindowButton(.miniaturizeButton)?.isHidden = true
         standardWindowButton(.zoomButton)?.isHidden = true
 
-        // Disallow tabbing if the titlebar is hidden, since that will (should) also hide the tab bar.
-        tabbingMode = .disallowed
-
         // Nuke it from orbit -- hide the titlebar container entirely, just in case. There are
         // some operations that appear to bring back the titlebar visibility so this ensures
         // it is gone forever.
@@ -92,7 +94,30 @@ class HiddenTitlebarTerminalWindow: TerminalWindow {
         return rect
     }
 
+    override func becomeKey() {
+        super.becomeKey()
+        hideFullscreenToolbar()
+    }
+
+    /// In fullscreen, AppKit moves the titlebar and tab bar to a separate window
+    /// that floats over the terminal. Tabs live in the sidebar, so keep it unseen.
+    private func hideFullscreenToolbar() {
+        guard styleMask.contains(.fullScreen) else { return }
+        for window in NSApp.windows where window.className == "NSToolbarFullScreenWindow" {
+            window.alphaValue = 0
+            window.ignoresMouseEvents = true
+        }
+    }
+
     // MARK: Notifications
+
+    @objc private func didEnterFullScreen(_ notification: Notification) {
+        hideFullscreenToolbar()
+        // AppKit can still be creating the toolbar window at this point.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            self?.hideFullscreenToolbar()
+        }
+    }
 
     @objc private func fullscreenDidExit(_ notification: Notification) {
         // Make sure they're talking about our window

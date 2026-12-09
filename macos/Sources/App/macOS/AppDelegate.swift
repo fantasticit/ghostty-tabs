@@ -219,7 +219,14 @@ class AppDelegate: NSObject,
         ghosttyConfigDidChange(config: ghostty.config)
 
         // Start our update checker.
-        updateController.startUpdater()
+        // This build has no update feed, so updates would only ever fail.
+        menuCheckForUpdates?.isHidden = true
+        addSidebarMenuItem(to: menuToggleFullScreen?.menu)
+        // Fullscreen native tabs can leave the responder chain on a different
+        // tab or on AppKit's separate toolbar window. Resolve the selected tab
+        // explicitly for the close-surface action (and its configured shortcut).
+        menuClose?.target = self
+        menuClose?.action = #selector(closeActiveTerminal(_:))
 
         // Register our service provider. This must happen after everything is initialized.
         NSApp.servicesProvider = ServiceProvider()
@@ -560,6 +567,30 @@ class AppDelegate: NSObject,
     }
 
     // MARK: Notifications and Events
+
+    private var activeTerminalController: BaseTerminalController? {
+        let keyWindow = NSApp.keyWindow
+        // Sheets and other app windows must keep their own close behavior.
+        if let keyWindow,
+           !(keyWindow.windowController is BaseTerminalController),
+           keyWindow.className != "NSToolbarFullScreenWindow" {
+            return nil
+        }
+        guard let window = keyWindow?.windowController is BaseTerminalController
+            ? keyWindow : NSApp.mainWindow else { return nil }
+        let selected = window.tabGroup?.selectedWindow ?? window
+        guard selected.attachedSheet == nil else { return nil }
+        return selected.windowController as? BaseTerminalController
+    }
+
+    @objc private func closeActiveTerminal(_ sender: Any) {
+        if let controller = activeTerminalController {
+            controller.close(sender)
+        } else {
+            // Preserve the original menu action for dialogs and other windows.
+            NSApp.sendAction(#selector(BaseTerminalController.close(_:)), to: nil, from: sender)
+        }
+    }
 
     /// This handles events from the NSEvent.addLocalEventMonitor. We use this so we can get
     /// events without any terminal windows open.
@@ -1361,6 +1392,10 @@ extension AppDelegate {
 extension AppDelegate: NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
+        case #selector(closeActiveTerminal(_:)):
+            return activeTerminalController?.focusedSurface?.surface != nil ||
+                NSApp.target(forAction: #selector(BaseTerminalController.close(_:))) != nil
+
         case #selector(setAsDefaultTerminal(_:)):
             return NSWorkspace.shared.defaultTerminal != Bundle.main.bundleURL
 

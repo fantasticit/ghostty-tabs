@@ -43,6 +43,16 @@ pub fn create(b: *std.Build, opts: Options) ?*MetallibStep {
 
     const self = b.allocator.create(MetallibStep) catch @panic("OOM");
 
+    // The Metal compiler ships only with Xcode. Without it, reuse the library
+    // from an official build of the same version, whose shaders are identical.
+    if (b.graph.env_map.get("GHOSTTY_PREBUILT_METALLIB")) |path| {
+        const copy = RunStep.create(b, b.fmt("metallib {s}", .{opts.name}));
+        copy.addArgs(&.{ "/bin/cp", path });
+        const output = copy.addOutputFileArg(b.fmt("{s}.metallib", .{opts.name}));
+        self.* = .{ .step = &copy.step, .output = output };
+        return self;
+    }
+
     const min_version = if (opts.target.query.os_version_min) |v|
         b.fmt("{f}", .{v.semver})
     else switch (opts.target.result.os.tag) {

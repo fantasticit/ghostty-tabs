@@ -367,6 +367,9 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         return c
     }
 
+    private lazy var sidebarModel = TabSidebarModel(controller: self)
+    override var tabSidebar: TabSidebarModel? { sidebarModel }
+
     static func newTab(
         _ ghostty: Ghostty.App,
         from parent: NSWindow? = nil,
@@ -523,6 +526,8 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
     /// changes, when a window is closed, and when tabs are reordered
     /// with the mouse.
     func relabelTabs() {
+        NotificationCenter.default.post(name: .tabSidebarTabsChanged, object: self)
+
         // We only listen for frame changes if we have more than 1 window,
         // otherwise the accessory view doesn't matter.
         tabListenForFrame = window?.tabbedWindows?.count ?? 0 > 1
@@ -1046,6 +1051,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         container.initialContentSize = focusedSurface?.initialSize
 
         window.contentView = container
+        TabSidebarHeaderView(model: sidebarModel).attach(to: container)
 
         // If we have a default size, we want to apply it.
         if let defaultSize {
